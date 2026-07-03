@@ -118,8 +118,24 @@
     </style>
     
     <script>
+      // Allow dynamic URL overriding via iframe parameters
+      const urlParams = new URLSearchParams(window.location.search);
+      const customVideoUrl = urlParams.get('videoUrl');
+      const customRedirectUrl = urlParams.get('redirectUrl');
+
       // Generate a highly professional, rounded canvas button for WebAR
       document.addEventListener("DOMContentLoaded", function() {
+        
+        // Apply custom URLs if they were passed in the iframe source
+        if (customVideoUrl) {
+          const videoEl = document.getElementById('card-video');
+          if (videoEl) videoEl.src = customVideoUrl;
+        }
+        if (customRedirectUrl) {
+          const redirectEls = document.querySelectorAll('[redirect-button]');
+          redirectEls.forEach(el => el.setAttribute('redirect-button', 'url: ' + customRedirectUrl));
+        }
+
         const canvas = document.createElement('canvas');
         canvas.id = 'buttonCanvas';
         canvas.width = 1024;
