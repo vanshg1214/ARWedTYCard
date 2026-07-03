@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AR Thank You Card</title>
+    
+    <!-- A-Frame and MindAR Libraries -->
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+    
+    <style>
+      body { margin: 0; overflow: hidden; }
+      /* Optional: A loading overlay while AR is initializing */
+      /* Premium Scanning UI Overlay */
+      #custom-scanning-overlay {
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        z-index: 20;
+      }
+      
+      .hidden {
+        display: none !important;
+      }
+      
+      .scanning-inner {
+        width: 100%; height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        /* Subtle frosted glass effect */
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+      
+      .scanning-frame {
+        position: relative;
+        width: 80vw;
+        max-width: 320px;
+        /* Height is auto so it wraps the image perfectly */
+        border: 2px solid rgba(212, 175, 55, 0.5);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 0 40px rgba(212, 175, 55, 0.2), inset 0 0 20px rgba(212, 175, 55, 0.15);
+        background: rgba(255, 255, 255, 0.03);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      
+      .scanning-image {
+        width: 100%;
+        height: auto;
+        display: block;
+        opacity: 0.35;
+        animation: blinkOpacity 1.5s ease-in-out infinite alternate;
+      }
+      
+      @keyframes blinkOpacity {
+        0% { opacity: 0.15; }
+        100% { opacity: 0.6; }
+      }
+      
+      .scanning-line {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 3px;
+        background: linear-gradient(90deg, transparent, #D4AF37, #FCF6BA, #D4AF37, transparent);
+        box-shadow: 0 0 15px #FCF6BA, 0 0 30px #D4AF37;
+        animation: scanLine 2.5s ease-in-out infinite;
+      }
+      
+      @keyframes scanLine {
+        0%, 100% { top: 0%; opacity: 0; }
+        10% { opacity: 1; }
+        50% { top: 100%; opacity: 1; }
+        90% { opacity: 1; }
+      }
+
+      .scanning-text-container {
+        margin-top: 35px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      
+      .scanning-title {
+        color: #FAF9F6;
+        font-family: 'Georgia', serif;
+        font-size: 26px;
+        font-weight: bold;
+        letter-spacing: 1.5px;
+        text-shadow: 0 2px 5px rgba(0,0,0,0.8);
+      }
+
+      .scanning-subtitle {
+        color: #D4AF37;
+        font-family: 'Arial', sans-serif;
+        font-size: 15px;
+        margin-top: 10px;
+        letter-spacing: 0.5px;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+        background: rgba(0, 0, 0, 0.4);
+        padding: 6px 14px;
+        border-radius: 20px;
+        border: 1px solid rgba(212, 175, 55, 0.25);
+      }
+      /* Hide the A-Frame VR/AR Button */
+      .a-enter-vr, .a-enter-ar {
+        display: none !important;
+      }
+      
+      /* Instant Feedback Overlay */
+      #redirect-overlay {
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: #FAF9F6;
+        z-index: 9999;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #8A6D3B;
+        font-family: 'Georgia', serif;
+        font-size: 26px;
+        font-weight: bold;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+      .spinner {
+        width: 60px;
+        height: 60px;
+        border: 6px solid rgba(212, 175, 55, 0.2);
+        border-top: 6px solid #D4AF37;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 25px;
+      }
+      @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+    
+    <script>
+      // Generate a highly professional, rounded canvas button for WebAR
+      document.addEventListener("DOMContentLoaded", function() {
+        const canvas = document.createElement('canvas');
+        canvas.id = 'buttonCanvas';
+        canvas.width = 1024;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        
+        // Setup padding and dimensions
+        const padding = 20;
+        const x = padding;
+        const y = padding;
+        const w = canvas.width - padding * 2;
+        const h = canvas.height - padding * 2;
+        const radius = 60; // Sexy rounded corners
+        
+        // Add subtle drop shadow
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+        ctx.shadowBlur = 15;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 10;
+        
+        // Draw rounded rectangle path
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+        
+        // Creamy White background
+        ctx.fillStyle = '#FAF9F6';
+        ctx.fill();
+        
+        // Remove shadow for the border & text
+        ctx.shadowColor = 'transparent';
+        
+        // Gold Gradient border
+        ctx.lineWidth = 14;
+        const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        gradient.addColorStop(0, '#BF953F');
+        gradient.addColorStop(0.25, '#FCF6BA');
+        gradient.addColorStop(0.5, '#B38728');
+        gradient.addColorStop(0.75, '#FBF5B7');
+        gradient.addColorStop(1, '#AA771C');
+        ctx.strokeStyle = gradient;
+        ctx.stroke();
+        
+        // Text
+        ctx.fillStyle = '#8A6D3B'; // Elegant dark gold
+        ctx.font = 'bold 80px "Georgia", "Times New Roman", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        // Adjust Y slightly down for perfect optical centering in some fonts
+        ctx.fillText('WATCH FULL VIDEO', canvas.width / 2, canvas.height / 2 + 5);
+        
+        // Append canvas to a-assets once it exists
+        const appendCanvas = () => {
+          let assets = document.querySelector('a-assets');
+          if (assets) {
+            assets.appendChild(canvas);
+          } else {
+            setTimeout(appendCanvas, 100);
+          }
+        };
+        appendCanvas();
+      });
+
+      // Component to handle video playback and fade-in effect
+      AFRAME.registerComponent('ar-video-controller', {
+        init: function () {
+          const target = this.el;
+          const videoEl = document.querySelector('#card-video');
+          const videoPlane = document.querySelector('#video-plane');
+          
+          // When the image target is found
+          target.addEventListener('targetFound', () => {
+            console.log('Target found!');
+            // Hide loading text if it exists
+            const loadingText = document.querySelector('.loading-text');
+            if (loadingText) loadingText.style.display = 'none';
+
+            // Play the video
+            videoEl.play();
+            
+            // Add fade-in effect
+            videoPlane.setAttribute('animation', {
+              property: 'material.opacity',
+              from: 0,
+              to: 1,
+              dur: 1500, // 1.5 seconds smooth fade in
+              easing: 'easeInOutQuad'
+            });
+
+            const btn = document.querySelector('#full-video-btn');
+            if (btn) {
+              btn.setAttribute('animation__bg', {
+                property: 'material.opacity', from: 0, to: 0.9, dur: 1500, easing: 'easeInOutQuad'
+              });
+              // Text animation removed, handled by material opacity
+            }
+          });
+
+          // When the image target is lost
+          target.addEventListener('targetLost', () => {
+            console.log('Target lost!');
+            // Pause the video to save resources
+            videoEl.pause();
+            
+            // Reset opacity so it fades in next time it's found
+            videoPlane.setAttribute('material', 'opacity', 0);
+            videoPlane.removeAttribute('animation');
+
+            const btn = document.querySelector('#full-video-btn');
+            if (btn) {
+              btn.setAttribute('material', 'opacity', 0);
+              btn.removeAttribute('animation__bg');
+            }
+          });
+        }
+      });
+
+      AFRAME.registerComponent('redirect-button', {
+        schema: {
+          url: {type: 'string', default: 'https://youtube.com'}
+        },
+        init: function () {
+          console.log("Redirect button initialized. Waiting for clicks...");
+          const triggerRedirect = () => {
+            console.log("Triggering redirect to: ", this.data.url);
+            
+            // Show instant visual feedback immediately
+            const overlay = document.getElementById('redirect-overlay');
+            if (overlay) {
+              overlay.style.display = 'flex';
+              setTimeout(() => { overlay.style.opacity = '1'; }, 10);
+            }
+            
+            // Animate button scale for a "click" effect
+            this.el.setAttribute('animation__click', {
+              property: 'scale', to: '0.9 0.9 0.9', dur: 150, easing: 'easeOutQuad'
+            });
+
+            // Perform redirect after a tiny delay so the UI updates first
+            setTimeout(() => {
+              let newTab = window.open(this.data.url, '_blank');
+              if (!newTab || newTab.closed || typeof newTab.closed == 'undefined') {
+                window.location.href = this.data.url;
+              }
+            }, 100);
+          };
+          
+          this.el.addEventListener('click', triggerRedirect);
+          this.el.addEventListener('touchstart', triggerRedirect);
+        }
+      });
+      AFRAME.registerComponent('face-viewer', {
+        tick: function () {
+          // This ensures the entity always faces perfectly towards the camera
+          // even if the target image is tilted.
+          if (this.el.parentEl && this.el.parentEl.object3D) {
+            this.el.object3D.quaternion.copy(this.el.parentEl.object3D.quaternion).invert();
+          }
+        }
+      });
+
+      // Robust manual raycasting for AR touch events
+      function handleInteraction(e) {
+        let clientX = e.clientX;
+        let clientY = e.clientY;
+        if (e.touches && e.touches.length > 0) {
+          clientX = e.touches[0].clientX;
+          clientY = e.touches[0].clientY;
+        } else if (e.changedTouches && e.changedTouches.length > 0) {
+          clientX = e.changedTouches[0].clientX;
+          clientY = e.changedTouches[0].clientY;
+        }
+        if (clientX === undefined || clientY === undefined) return;
+
+        let mouse = new THREE.Vector2();
+        mouse.x = (clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+        
+        let sceneEl = document.querySelector('a-scene');
+        if (!sceneEl || !sceneEl.camera) return;
+        
+        let raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(mouse, sceneEl.camera);
+        
+        let clickables = document.querySelectorAll('.clickable');
+        let meshes = [];
+        clickables.forEach(el => {
+          if (el.object3D) {
+            el.object3D.traverse(node => {
+              if (node.isMesh) {
+                node.el = el;
+                meshes.push(node);
+              }
+            });
+          }
+        });
+        
+        let intersects = raycaster.intersectObjects(meshes, false);
+        if (intersects.length > 0) {
+          console.log("Manual raycast hit a clickable object!");
+          let el = intersects[0].object.el;
+          if (el) el.emit('click');
+        }
+      }
+
+      window.addEventListener('touchstart', handleInteraction, {passive: true});
+      window.addEventListener('click', handleInteraction);
+    </script>
+  </head>
+  
+  <body>
+    <div id="custom-scanning-overlay" class="hidden">
+      <div class="scanning-inner">
+        <div class="scanning-frame">
+          <img class="scanning-image" src="./Updated Image (2).png" />
+          <div class="scanning-line"></div>
+        </div>
+        <div class="scanning-text-container">
+          <div class="scanning-title">Scanning Card</div>
+          <div class="scanning-subtitle">Point camera at your Thank You Card</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Instant Feedback Overlay -->
+    <div id="redirect-overlay">
+      <div class="spinner"></div>
+      <div>Opening Video...</div>
+    </div>
+
+    <!-- 
+      mindar-image: 
+        imageTargetSrc: Path to your .mind file
+        autoStart: Start tracking immediately
+      color-space: Ensures correct color rendering for video 
+    -->
+    <a-scene 
+      mindar-image="imageTargetSrc: ./TYtarget.mind; autoStart: true; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 5; uiScanning: #custom-scanning-overlay;" 
+      color-space="sRGB" 
+      renderer="colorManagement: true, physicallyCorrectLights" 
+      vr-mode-ui="enabled: false" 
+      cursor="rayOrigin: mouse"
+      raycaster="objects: .clickable"
+      device-orientation-permission-ui="enabled: false">
+      
+      <a-assets>
+        <!-- The Video Element -->
+        <!-- Replace './video.mp4' with your actual video file path -->
+        <!-- Set playsinline and webkit-playsinline for iOS compatibility -->
+        <video 
+          id="card-video" 
+          src="./Teaser_WebAR.mp4" 
+          preload="auto" 
+          loop="true" 
+          crossorigin="anonymous" 
+          playsinline 
+          webkit-playsinline>
+        </video>
+      </a-assets>
+
+      <!-- The Camera -->
+      <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+      <!-- The Image Target Entity -->
+      <!-- targetIndex: 0 refers to the first image in your .mind file -->
+      <a-entity mindar-image-target="targetIndex: 0" ar-video-controller>
+        
+        <!-- Wrap content to make it always face the viewer -->
+        <a-entity id="content-container" face-viewer scale="1.2 1.2 1.2">
+          <!-- Video Plane overlayed on the target -->
+          <!-- Adjust width and height to match the aspect ratio of your video/card -->
+          <a-plane 
+            id="video-plane"
+            src="#card-video" 
+            position="0 0 0" 
+            width="1.2" 
+            height="2.134" 
+            rotation="0 0 0"
+            material="transparent: true; opacity: 0">
+          </a-plane>
+
+          <!-- View Full Video Button (Now using sexy Canvas Texture) -->
+          <a-entity
+            id="full-video-btn"
+            class="clickable"
+            redirect-button="url: https://youtu.be/v16DW7EaMQo?is=RYYncvKCFZT6aqjZ"
+            position="0 -1.5 0"
+            geometry="primitive: plane; width: 1.2; height: 0.3"
+            material="src: #buttonCanvas; opacity: 0; transparent: true; shader: flat">
+            <!-- Invisible extended hit area to make tapping much easier -->
+            <a-entity
+              class="clickable"
+              redirect-button="url: https://youtu.be/v16DW7EaMQo?is=RYYncvKCFZT6aqjZ"
+              geometry="primitive: plane; width: 2.0; height: 0.8"
+              material="opacity: 0; transparent: true; depthWrite: false"
+              position="0 0 0.01">
+            </a-entity>
+          </a-entity>
+        </a-entity>
+        
+      </a-entity>
+    </a-scene>
+  </body>
+</html>
