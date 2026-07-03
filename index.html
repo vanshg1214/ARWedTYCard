@@ -114,33 +114,7 @@
         display: none !important;
       }
       
-      /* Instant Feedback Overlay */
-      #redirect-overlay {
-        position: fixed;
-        top: 0; left: 0; width: 100%; height: 100%;
-        background: #FAF9F6;
-        z-index: 9999;
-        display: none;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        color: #8A6D3B;
-        font-family: 'Georgia', serif;
-        font-size: 26px;
-        font-weight: bold;
-        opacity: 0;
-        transition: opacity 0.2s ease;
-      }
-      .spinner {
-        width: 60px;
-        height: 60px;
-        border: 6px solid rgba(212, 175, 55, 0.2);
-        border-top: 6px solid #D4AF37;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-        margin-bottom: 25px;
-      }
-      @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
     </style>
     
     <script>
@@ -280,25 +254,14 @@
           const triggerRedirect = () => {
             console.log("Triggering redirect to: ", this.data.url);
             
-            // Show instant visual feedback immediately
-            const overlay = document.getElementById('redirect-overlay');
-            if (overlay) {
-              overlay.style.display = 'flex';
-              setTimeout(() => { overlay.style.opacity = '1'; }, 10);
-            }
-            
             // Animate button scale for a "click" effect
             this.el.setAttribute('animation__click', {
               property: 'scale', to: '0.9 0.9 0.9', dur: 150, easing: 'easeOutQuad'
             });
 
-            // Perform redirect after a tiny delay so the UI updates first
-            setTimeout(() => {
-              let newTab = window.open(this.data.url, '_blank');
-              if (!newTab || newTab.closed || typeof newTab.closed == 'undefined') {
-                window.location.href = this.data.url;
-              }
-            }, 100);
+            // Direct assignment instantly triggers Universal Links
+            // This reliably opens the native YouTube app on iOS/Android if installed
+            window.location.href = this.data.url;
           };
           
           this.el.addEventListener('click', triggerRedirect);
@@ -378,11 +341,6 @@
       </div>
     </div>
     
-    <!-- Instant Feedback Overlay -->
-    <div id="redirect-overlay">
-      <div class="spinner"></div>
-      <div>Opening Video...</div>
-    </div>
 
     <!-- 
       mindar-image: 
